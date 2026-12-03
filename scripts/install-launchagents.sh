@@ -54,3 +54,7 @@ if [[ "${TAILSCALE_WATCHDOG:-0}" == "1" ]]; then
 else
 	remove_agent "dev.wigmo.tailscale-watchdog.plist"
 fi
+
+if [[ "${SERVER_POWER:-0}" == "1" ]]; then
+	"$HOME/.dotfiles/scripts/server-power.sh"
+fi

@@ -139,6 +139,18 @@ Recovery hatches if the mini ever goes dark: LAN SSH via
 fires every 5 min (`/tmp/tailscale-watchdog.log` logs only when it acts).
 It requires `TAILSCALE_WATCHDOG=1` in the mini's `~/.config/dotfiles.env`.
 
+Power continuity is the other half: `SERVER_POWER=1` on a server host runs
+`scripts/server-power.sh` at provisioning/update time — idempotent `pmset`
+repair (`sleep 0 disksleep 0 autorestart 1 womp 1`) that only prompts for
+sudo when a value drifted, so the machine survives power cuts by itself.
+
+Lessons from the 2026-12-02 outage: a restarted Tailscale GUI app preserves
+a *"Tailscale is stopped"* connection state (relaunching never re-connects —
+the watchdog can't fix that), and a keychain re-challenge for Tailscale's
+stored login blocks the daemon with nobody at the screen. Click *Always
+Allow* when that prompt appears and disable key expiry for server nodes in
+the admin console.
+
 ### Symlinks broken 
 
 Re-tow the configuration: 
