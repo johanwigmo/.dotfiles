@@ -44,10 +44,11 @@ if brew list --formula opencode &>/dev/null && ! brew list --formula --full-name
 		|| echo "Warning: opencode tap switch failed - run manually: brew uninstall opencode && brew install anomalyco/tap/opencode"
 fi
 
-# Newer brew refuses to load formulae from untrusted non-official taps, and
-# trust state lives in ~/.config/homebrew/trust.json - outside this repo, and
-# only read when XDG_CONFIG_HOME is set. Re-trust every run so the bundle step
-# can't fail on it (fresh machines, reset state).
+# Re-assert Brewfile-declared tap trust if it was lost (bootstrap.sh does the
+# same at install time): without it `brew bundle cleanup` aborts while loading
+# installed formulae on the untrusted tap, and the final cleanup pass below
+# refuses them too. The trusted: option on the Brewfile tap entry keeps trust
+# alive once established.
 brew trust anomalyco/tap >/dev/null 2>&1 || true
 
 if ! brew bundle --file="$HOME/.dotfiles/Brewfile"; then

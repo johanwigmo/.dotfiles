@@ -2,7 +2,9 @@
 # Taps  #
 #########
 
-tap "anomalyco/tap"
+# trusted: brew bundle cleanup resets the trust store to exactly what the
+# Brewfile declares, so this is the authoritative place to trust the tap.
+tap "anomalyco/tap", trusted: true
 
 ##########################
 # Core Development Tools #
