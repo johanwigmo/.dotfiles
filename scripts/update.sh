@@ -44,6 +44,12 @@ if brew list --formula opencode &>/dev/null && ! brew list --formula --full-name
 		|| echo "Warning: opencode tap switch failed - run manually: brew uninstall opencode && brew install anomalyco/tap/opencode"
 fi
 
+# Newer brew refuses to load formulae from untrusted non-official taps, and
+# trust state lives in ~/.config/homebrew/trust.json - outside this repo, and
+# only read when XDG_CONFIG_HOME is set. Re-trust every run so the bundle step
+# can't fail on it (fresh machines, reset state).
+brew trust anomalyco/tap >/dev/null 2>&1 || true
+
 if ! brew bundle --file="$HOME/.dotfiles/Brewfile"; then
 	echo "Warning: some Brewfile items failed - retrying once"
 	if ! brew bundle --file="$HOME/.dotfiles/Brewfile"; then
