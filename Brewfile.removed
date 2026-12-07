@@ -1,0 +1,14 @@
+# Declared removals: what update.sh must uninstall, one name per line.
+#
+# `brew bundle` only installs missing entries - deleting an entry from the
+# Brewfile alone leaves it installed forever. Add the name here to actually
+# remove it on the next update run. Lines starting with # are comments.
+#
+# This file replaces the forced `brew bundle cleanup` sweep that made the
+# Brewfile authoritative and silently deleted anything else brew-managed
+# (hand-installed apps kept vanishing - Figma, 2026-12). The sweep was
+# dropped in favor of: declared removals here + a drift report that flags
+# installed-but-undeclared packages instead of deleting them.
+#
+# Removed 2026-09 from the Brewfile, uninstalled via the old sweep:
+#   chatgpt, maestral

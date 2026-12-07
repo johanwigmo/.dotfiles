@@ -2,8 +2,9 @@
 # Taps  #
 #########
 
-# trusted: brew bundle cleanup resets the trust store to exactly what the
-# Brewfile declares, so this is the authoritative place to trust the tap.
+# trusted: the authoritative trust record. bootstrap.sh and update.sh both
+# re-assert it - `brew bundle` can only load the tap's formulae once the tap
+# is trusted, and a fresh clone needs the trust restored.
 tap "anomalyco/tap", trusted: true
 
 ##########################
@@ -107,6 +108,9 @@ mas "Toggl Track", id: 1291898086
 mas "Vimlike", id: 1584519802
 mas "Magnet", id: 441258766
 cask "fastmail"
+
+# Design
+cask "figma"
 
 # Social
 cask "discord"

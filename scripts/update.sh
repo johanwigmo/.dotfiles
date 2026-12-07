@@ -45,10 +45,9 @@ if brew list --formula opencode &>/dev/null && ! brew list --formula --full-name
 fi
 
 # Re-assert Brewfile-declared tap trust if it was lost (bootstrap.sh does the
-# same at install time): without it `brew bundle cleanup` aborts while loading
-# installed formulae on the untrusted tap, and the final cleanup pass below
-# refuses them too. The trusted: option on the Brewfile tap entry keeps trust
-# alive once established.
+# same at install time): without it `brew bundle` aborts while loading the
+# formulae on the untrusted tap. The trusted: option on the Brewfile tap
+# entry keeps trust alive once established.
 brew trust anomalyco/tap >/dev/null 2>&1 || true
 
 if ! brew bundle --file="$HOME/.dotfiles/Brewfile"; then
@@ -59,33 +58,58 @@ if ! brew bundle --file="$HOME/.dotfiles/Brewfile"; then
 	fi
 fi
 # --- Package removals --------------------------------------------------------
-# brew bundle only installs missing entries, so packages removed from the
-# (pulled) Brewfile would stay installed forever - chatgpt/maestral survived
-# their 2026-09 removal while the cask pass below kept greedily upgrading
-# them. Forced `brew bundle cleanup` (--force = non-interactive, the reason
-# an earlier cleanup pass was dropped in b64fd19) makes the tracked Brewfile
-# authoritative on every update.
-# The keep-list is appended to a temp copy, never tracked: hand-installed
-# things intentionally absent from the Brewfile survive cleanup - mas apps
-# that must not auto-install on fresh machines (Xcode, see README, plus
-# iWork) and manual dev tools (cocoapods).
-CLEANUP_BREWFILE="$(mktemp)"
-cat "$HOME/.dotfiles/Brewfile" >"$CLEANUP_BREWFILE"
-cat >>"$CLEANUP_BREWFILE" <<'EOF'
+# `brew bundle` only installs missing entries, so packages deliberately
+# removed from the Brewfile would stay installed forever - chatgpt/maestral
+# survived their 2026-09 removal that way. Removals are declared: the
+# tracked Brewfile.removed lists exactly what to uninstall, one name per
+# line (rationale lives in its header).
+#
+# Superseded here: a forced `brew bundle cleanup` (b64fd19 - non-interactive
+# replacement for the earlier interactive pass that stalled the unattended
+# script) which made the tracked Brewfile authoritative on every update but
+# silently deleted anything else brew-managed - hand-installed apps kept
+# vanishing (Figma, 2026-12) until a keep-list heredoc in this file fought
+# the sweep back. Undeclared installs are now reported below, never removed.
+if [[ -s "$HOME/.dotfiles/Brewfile.removed" ]]; then
+	while read -r pkg; do
+		[[ -z "$pkg" || "$pkg" == \#* ]] && continue
+		if brew list --formula "$pkg" &>/dev/null || brew list --cask "$pkg" &>/dev/null; then
+			echo "Removing $pkg (declared in Brewfile.removed)..."
+			brew uninstall "$pkg" || echo "Warning: removing $pkg failed - uninstall it manually"
+		fi
+	done <"$HOME/.dotfiles/Brewfile.removed"
+fi
 
-# Keep-list: installed by hand, intentionally absent from the tracked Brewfile
-mas "Xcode", id: 497799835
-mas "Keynote", id: 361285480
-mas "Numbers", id: 361304891
-mas "Pages", id: 361309726
-brew "cocoapods"
-EOF
-
-echo "Removing packages no longer in the Brewfile..."
-brew bundle cleanup --file="$CLEANUP_BREWFILE" --force \
-	|| echo "Warning: brew bundle cleanup failed - extras kept"
+# --- Drift report ------------------------------------------------------------
+# What the old forced cleanup would have deleted, reported instead: leaves
+# and casks installed but absent from the Brewfile. Names are compared by
+# their last path token so Brewfile "anomalyco/tap/opencode-v2" matches how
+# `brew leaves` prints the installed formula. mas apps are out of scope -
+# `mas list` output isn't machine-friendly enough to match against Brewfile
+# labels. Cruft surfaces here every run; nothing is deleted unless a line in
+# Brewfile.removed says so.
+declared="$(
+	{
+		grep -E '^brew "' "$HOME/.dotfiles/Brewfile" | sed -E 's/^brew "([^"]+)".*/\1/'
+		grep -E '^cask "' "$HOME/.dotfiles/Brewfile" | sed -E 's/^cask "([^"]+)".*/\1/'
+	} | sed 's|^.*/||' | sort -u
+)"
+installed="$(
+	{
+		brew leaves --installed-on-request 2>/dev/null
+		brew list --cask 2>/dev/null
+	} | sed 's|^.*/||' | sort -u
+)"
+drift="$(comm -23 <(printf '%s\n' "$installed") <(printf '%s\n' "$declared") | sed '/^$/d')"
+if [[ -n "$drift" ]]; then
+	echo "Drift: installed but not in the Brewfile (reported, not removed):"
+	while IFS= read -r pkg; do
+		[[ -n "$pkg" ]] && printf '  %s\n' "$pkg"
+	done <<<"$drift"
+	echo "Add these to the Brewfile (regular tools) or to Brewfile.removed (intended"
+	echo "removals); uninstall anything neither applies to by hand."
+fi
 brew autoremove || echo "Warning: brew autoremove failed"
-rm -f "$CLEANUP_BREWFILE"
 
 # --- Cask upgrades -----------------------------------------------------------
 # Homebrew cannot tell which casks need admin, so they are listed here.

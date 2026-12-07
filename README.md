@@ -33,7 +33,8 @@ The update sript will:
 - Pull latest dotfiles from git
 - Re-stows configurations
 - Update Homebrew packages
-- Uninstall packages no longer in the Brewfile (hand-installed keep-listed ones survive)
+- Uninstall packages declared in `Brewfile.removed`; installed-but-undeclared
+  packages are reported each run (drift report), never removed
 
 ## scripts/ layout
 
