@@ -69,10 +69,31 @@ local function open_or_create(filepath, template_name, date)
     vim.fn.mkdir(dir, "p")
 
     local is_new = vim.fn.filereadable(filepath) == 0
-
     vim.cmd("edit " .. vim.fn.fnameescape(filepath))
 
-    if is_new and template_name then
+    -- iCloud File Provider (vault lives in iCloud-synced ~/Documents)
+    -- intermittently denies open() with E484 "Permission Denied" while
+    -- stat calls still succeed: the buffer comes up empty and 'readonly'.
+    -- A forced :edit! retry recovers once the provider settles — retry
+    -- automatically before giving up.
+    if vim.bo.readonly and vim.api.nvim_buf_line_count(0) <= 1 then
+        for _ = 1, 3 do
+            vim.cmd("edit! " .. vim.fn.fnameescape(filepath))
+            if not vim.bo.readonly then break end
+        end
+        if vim.bo.readonly then
+            vim.notify(
+                "notes: " .. filepath .. " could not be read (permission denied). " ..
+                "File NOT modified — retry with :edit!, or grant your terminal " ..
+                "Documents/Full Disk access in System Settings.",
+                vim.log.levels.ERROR
+            )
+        end
+    end
+
+    -- Only fill the template into a genuinely empty file. getfsize()
+    -- returns -1 for non-existent files; <1 also covers a real 0-byte file.
+    if template_name and not vim.bo.readonly and vim.fn.getfsize(filepath) < 1 then
         local tmpl = read_template(template_name)
         if tmpl then
             local lines = vim.split(fill_template(tmpl, date), "\n", { plain = true })
